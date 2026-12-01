@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>⚔ فرسان الحديد</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body {
+            margin: 0; padding: 0;
+            background: #1a1a2e; color: #fff;
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+            height: 100vh; overflow: hidden;
+        }
+        header {
+            width: 100%; background: #16213e; padding: 12px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 2px solid #e94560; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        .title { font-size: 1.3rem; font-weight: bold; color: #f8b400; }
+        .stats { display: flex; gap: 15px; font-size: 1rem; font-weight: bold; }
+        .zone-selector {
+            display: flex; gap: 8px; padding: 10px; background: #0f3460; width: 100%; justify-content: center;
+        }
+        .zone-btn {
+            background: #1a1a2e; border: 1px solid #4ecca3; color: #fff;
+            padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; transition: 0.2s;
+        }
+        .zone-btn.active { background: #e94560; border-color: #fff; font-weight: bold; }
+        .arena {
+            flex: 1; width: 100%; max-width: 500px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 20px; text-align: center; position: relative;
+        }
+        .enemy-box {
+            background: rgba(255,255,255,0.05); border: 2px solid #30475e;
+            border-radius: 16px; padding: 25px; width: 90%; margin-bottom: 20px;
+        }
+        .enemy-icon { font-size: 5rem; transition: transform 0.1s; display: inline-block; }
+        .hit-anim { transform: scale(0.85) rotate(-10deg); filter: brightness(2); }
+        .hp-bar-bg {
+            width: 100%; height: 18px; background: #333; border-radius: 10px; overflow: hidden; margin-top: 10px;
+        }
+        .hp-bar-fill { height: 100%; background: #e94560; width: 100%; transition: width 0.2s; }
+        .attack-btn {
+            background: linear-gradient(45deg, #e94560, #ff6b6b); border: none; color: white;
+            font-size: 1.4rem; font-weight: bold; padding: 15px 40px; border-radius: 50px;
+            cursor: pointer; box-shadow: 0 6px 15px rgba(233, 69, 96, 0.4); transition: 0.1s;
+        }
+        .attack-btn:active { transform: scale(0.95); }
+        .shop {
+            width: 100%; background: #16213e; padding: 15px;
+            display: flex; justify-content: space-around; border-top: 2px solid #0f3460;
+        }
+        .upgrade-btn {
+            background: #0f3460; border: 1px solid #f8b400; color: #fff;
+            padding: 10px 15px; border-radius: 10px; cursor: pointer; font-size: 0.9rem; text-align: center;
+        }
+        .upgrade-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .floating-dmg {
+            position: absolute; font-size: 1.5rem; font-weight: bold; color: #f8b400;
+            animation: floatUp 0.7s ease-out forwards; pointer-events: none;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-50px); }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="title">⚔ فرسان الحديد</div>
+    <div class="stats">
+        <span>💰 <span id="gold">0</span></span>
+        <span>⚔️ <span id="atk">10</span></span>
+    </div>
+</header>
+
+<div class="zone-selector">
+    <button class="zone-btn active" onclick="setZone(0, this)">🌲 الغابة</button>
+    <button class="zone-btn" onclick="setZone(1, this)">🏜 الصحراء</button>
+    <button class="zone-btn" onclick="setZone(2, this)">⛰ الجبال</button>
+    <button class="zone-btn" onclick="setZone(3, this)">🏰 القلعة</button>
+</div>
+
+<div class="arena" id="arena">
+    <div class="enemy-box">
+        <div id="enemy-name" style="font-size: 1.2rem; margin-bottom: 10px; color: #4ecca3;">ذئب الغابة</div>
+        <div class="enemy-icon" id="enemy-icon">🐺</div>
+        <div class="hp-bar-bg">
+            <div class="hp-bar-fill" id="hp-fill"></div>
+        </div>
+        <div style="margin-top: 8px; font-size: 0.9rem;">
+            ❤️ <span id="hp-text">50 / 50</span>
+        </div>
+    </div>
+
+    <button class="attack-btn" onclick="attack()">💥 اهجم بالسيف</button>
+</div>
+
+<div class="shop">
+    <button class="upgrade-btn" id="btn-sword" onclick="upgradeSword()">
+        🗡️ تطوير السيف (+5)<br>
+        <span style="color:#f8b400;">التكلفة: <span id="sword-cost">20</span> 💰</span>
+    </button>
+    <button class="upgrade-btn" id="btn-ally" onclick="upgradeAlly()">
+        🏹 استدعاء رامي (+10/ث)<br>
+        <span style="color:#f8b400;">التكلفة: <span id="ally-cost">50</span> 💰</span>
+    </button>
+</div>
+
+<script>
+    let gold = parseInt(localStorage.getItem('koi_gold')) || 0;
+    let atk = parseInt(localStorage.getItem('koi_atk')) || 10;
+    let allyDps = parseInt(localStorage.getItem('koi_dps')) || 0;
+    let swordCost = parseInt(localStorage.getItem('koi_scost')) || 20;
+    let allyCost = parseInt(localStorage.getItem('koi_acost')) || 50;
+
+    const zones = [
+        { name: "ذئب الغابة", icon: "🐺", maxHp: 50, reward: 10 },
+        { name: "عقرب الصحراء", icon: "🦂", maxHp: 250, reward: 55 },
+        { name: "فيل الجبال المدرع", icon: "🐘", maxHp: 1200, reward: 280 },
+        { name: "تنين القلعة الحديدي", icon: "🐉", maxHp: 6000, reward: 1500 }
+    ];
+
+    let currentZone = 0;
+    let currentHp = zones[0].maxHp;
+
+    function updateUI() {
+        document.getElementById('gold').innerText = Math.floor(gold);
+        document.getElementById('atk').innerText = atk;
+        document.getElementById('sword-cost').innerText = swordCost;
+        document.getElementById('ally-cost').innerText = allyCost;
+        document.getElementById('btn-sword').disabled = gold < swordCost;
+        document.getElementById('btn-ally').disabled = gold < allyCost;
+
+        const z = zones[currentZone];
+        document.getElementById('hp-text').innerText = `${Math.max(0, Math.ceil(currentHp))} / ${z.maxHp}`;
+        document.getElementById('hp-fill').style.width = `${(currentHp / z.maxHp) * 100}%`;
+
+        localStorage.setItem('koi_gold', gold);
+        localStorage.setItem('koi_atk', atk);
+        localStorage.setItem('koi_dps', allyDps);
+        localStorage.setItem('koi_scost', swordCost);
+        localStorage.setItem('koi_acost', allyCost);
+    }
+
+    function setZone(index, btn) {
+        currentZone = index;
+        currentHp = zones[index].maxHp;
+        document.getElementById('enemy-name').innerText = zones[index].name;
+        document.getElementById('enemy-icon').innerText = zones[index].icon;
+        document.querySelectorAll('.zone-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        updateUI();
+    }
+
+    function dealDamage(dmg, showText = true) {
+        currentHp -= dmg;
+        if (showText) {
+            const icon = document.getElementById('enemy-icon');
+            icon.classList.add('hit-anim');
+            setTimeout(() => icon.classList.remove('hit-anim'), 100);
+
+            const floatEl = document.createElement('div');
+            floatEl.className = 'floating-dmg';
+            floatEl.innerText = `-${dmg}`;
+            floatEl.style.left = (45 + Math.random() * 10) + '%';
+            floatEl.style.top = '35%';
+            document.getElementById('arena').appendChild(floatEl);
+            setTimeout(() => floatEl.remove(), 700);
+        }
+
+        if (currentHp <= 0) {
+            gold += zones[currentZone].reward;
+            currentHp = zones[currentZone].maxHp;
+        }
+        updateUI();
+    }
+
+    function attack() {
+        dealDamage(atk, true);
+    }
+
+    function upgradeSword() {
+        if (gold >= swordCost) {
+            gold -= swordCost;
+            atk += 5;
+            swordCost = Math.floor(swordCost * 1.5);
+            updateUI();
+        }
+    }
+
+    function upgradeAlly() {
+        if (gold >= allyCost) {
+            gold -= allyCost;
+            allyDps += 10;
+            allyCost = Math.floor(allyCost * 1.6);
+            updateUI();
+        }
+    }
+
+    setInterval(() => {
+        if (allyDps > 0) dealDamage(allyDps / 5, false);
+    }, 200);
+
+    updateUI();
+</script>
+</body>
+</html>
+            swordCost = Math.floor(swordCost * 1.5);
+            updateUI();
+        }
+    }
+
+    function upgradeAlly() {
+        if (gold >= allyCost) {
+            gold -= allyCost;
+            allyDps += 10;
+            allyCost = Math.floor(allyCost * 1.6);
+            updateUI();
+        }
+    }
+
+    setInterval(() => {
+        if (allyDps > 0) dealDamage(allyDps / 5, false);
+    }, 200);
+
+    updateUI();
+</script>
+</body>
+</html>
